@@ -8,9 +8,11 @@ shows how the images of the QGAN would look like if the generator ran on IonQ ha
 images are generated: the models themselves were trained in noise-free simulation.
 
 Needs the optional dependencies (pip install ".[ionq]") and an IonQ API key in the environment variable IONQ_API_KEY
-or in a .env file. Run from apps/logistics, e.g.
+or in a .env file in apps/logistics (the working directory). Run from apps/logistics, e.g.
     python ../../run_scripts/sample_on_ionq.py --model_name=continuous_mnist_0_1_2_3_4_5_6_7_8_9_4x4_N_60000_area_minmax_qgan_6538ebe1
     python ../../run_scripts/sample_on_ionq.py --model_name=... --epoch=5000 --n_samples=4 --shots=1000
+On a real (billed) QPU instead of the simulator, which needs the explicit --confirm_qpu=True:
+    python ../../run_scripts/sample_on_ionq.py --model_name=... --qpu=qpu.forte-1 --n_samples=4 --shots=1000
 """
 
 import os
@@ -27,10 +29,16 @@ from qugen.main.generator.continuous_qgan_model_handler import ContinuousQGANMod
 from qugen.main.hardware import ionq, qiskit_export
 
 
-def _ionq_runner(shots, seed):
-    """Function running circuits on the IonQ simulator with a given noise profile, returning counts and the job ID."""
+def _ionq_runner(shots, seed, qpu=None):
+    """
+    Function running circuits on the IonQ simulator with a given noise profile, returning counts and the job ID. With
+    qpu (e.g. 'qpu.forte-1'), the circuits run on that QPU instead and the noise profile is only used as a label.
+    """
     def run(circuits, noise_model):
-        backend = ionq.get_backend("ionq_simulator", noise_model=noise_model)
+        if qpu is not None:
+            backend = ionq.get_backend(qpu)
+        else:
+            backend = ionq.get_backend("ionq_simulator", noise_model=noise_model)
         return ionq.run_circuits(circuits, backend, shots=shots, seed=seed, job_tags=["qgan", noise_model])
     return run
 
@@ -90,16 +98,28 @@ def plot_images(images, n_channels, path):
 
 
 def main(model_name, epoch=None, n_samples=4, shots=1000, seed=0, noise_models=("ideal", "aria-1"), smoothing=0.5,
-         out_dir="ionq_results"):
+         out_dir="ionq_results", qpu=None, confirm_qpu=False):
     if isinstance(noise_models, str):
         noise_models = (noise_models,)
+    if qpu is not None:
+        # A QPU job is billed: refuse unless confirmed explicitly, and run it once (its noise is the device's own)
+        noise_models = (qpu,)
+        if not confirm_qpu:
+            raise SystemExit(f"Not submitting to {qpu}: this would run {n_samples} circuits x {shots} shots = "
+                             f"{n_samples * shots} shots on a billed QPU. Pass --confirm_qpu=True to submit.")
+
+    # qiskit-ionq looks for a .env next to its own installed files, not in the working directory, so load the .env of
+    # the working directory (apps/logistics) into the environment, where qiskit-ionq does look. An IONQ_API_KEY that is
+    # already set in the environment takes precedence.
+    from dotenv import find_dotenv, load_dotenv
+    load_dotenv(find_dotenv(usecwd=True))
 
     if epoch is None:
         epoch = ContinuousQGANModelHandler.last_checkpoint_iteration(model_name)
     model = ContinuousQGANModelHandler()
     model.reload(model_name=model_name, epoch=epoch)
 
-    results, images = compare(model, _ionq_runner(shots, seed), noise_models, n_samples, seed, smoothing)
+    results, images = compare(model, _ionq_runner(shots, seed, qpu), noise_models, n_samples, seed, smoothing)
 
     os.makedirs(out_dir, exist_ok=True)
     results.to_csv(f"{out_dir}/fidelity_{model_name}_epoch={epoch}_shots={shots}.csv", index=False)
