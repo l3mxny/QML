@@ -1,6 +1,6 @@
 # Hardware feasibility check: 0/1 QGANs on the IonQ simulator
 
-Date: 2026-11-10. Code: `main` at 45c4542, plus the uncommitted changes listed at the end. Only the IonQ **cloud
+Date: 2026-11-10. Code: `main` at 45c4542, plus the changes listed at the end (branch `feature/ionq-01-check`). Only the IonQ **cloud
 simulator** was used. Nothing was submitted to a QPU.
 
 ## Setup
@@ -140,7 +140,7 @@ python ../../run_scripts/analysis/ionq_01/make_plots.py
 - `sweep.csv` (one row per image: fidelity, digits, job ID) and `raw/` (counts per job and the exact output per model)
   are run outputs and are not committed. `run_sweep.py` writes them again; `make_plots.py` needs both.
 
-Code changes (uncommitted):
+Code changes:
 
 - `run_scripts/sample_on_ionq.py`: loads `.env` from the working directory, because qiskit-ionq only looks next to its
   own installed files. Also adds `--qpu` with a required `--confirm_qpu=True`.
