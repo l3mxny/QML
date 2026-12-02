@@ -1,3 +1,9 @@
+## Final poster
+
+[Shrinking Quantum GANs to Fit Real Hardware (PDF)](posters/QML-FinalPoster.pdf), by Victoria Xiao, Jason Lee, Yuan Yin, Jonathan Shi and Idan Shaviner.
+
+## Setup
+
 setup for QML people: 
 1. git clone https://github.com/l3mxny/QML.git
 2. cd QML
